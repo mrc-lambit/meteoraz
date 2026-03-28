@@ -7,6 +7,31 @@ app = Flask(__name__, static_folder='public', static_url_path='')
 def index():
     return send_from_directory('public', 'index.html')
 
+@app.route('/suggestions', methods=['GET'])
+def suggestions():
+    query = request.args.get('q', '').strip()
+    if not query or len(query) < 2:
+        return jsonify([])
+    
+    try:
+        # Chiama Nominatim per ottenere suggerimenti
+        geocode_url = 'https://nominatim.openstreetmap.org/search'
+        geo_resp = requests.get(geocode_url, params={'q': query, 'format': 'json', 'limit': 10}, headers={'User-Agent': 'meteoraz-app'})
+        geo_resp.raise_for_status()
+        geo_data = geo_resp.json()
+        
+        # Estrai nome, lat, lon
+        suggestions = []
+        for item in geo_data:
+            suggestions.append({
+                'name': item.get('display_name', ''),
+                'lat': float(item.get('lat')),
+                'lon': float(item.get('lon'))
+            })
+        return jsonify(suggestions)
+    except requests.exceptions.RequestException:
+        return jsonify([])
+
 @app.route('/weather', methods=['POST'])
 def weather():
     data = request.get_json()

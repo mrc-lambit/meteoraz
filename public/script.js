@@ -1,5 +1,72 @@
+// Debounce function per limitare le chiamate API
+function debounce(func, wait) {
+  let timeout;
+  return function executedFunction(...args) {
+    const later = () => {
+      clearTimeout(timeout);
+      func(...args);
+    };
+    clearTimeout(timeout);
+    timeout = setTimeout(later, wait);
+  };
+}
+
+const cityInput = document.getElementById('cityInput');
+const suggestionsDropdown = document.getElementById('suggestionsDropdown');
+
+// Funzione per cercare suggerimenti
+const fetchSuggestions = debounce(async (query) => {
+  if (query.length < 2) {
+    suggestionsDropdown.classList.remove('active');
+    suggestionsDropdown.innerHTML = '';
+    return;
+  }
+
+  try {
+    const response = await fetch(`/suggestions?q=${encodeURIComponent(query)}`);
+    const data = await response.json();
+
+    if (data.length > 0) {
+      suggestionsDropdown.innerHTML = data.map((item, index) => `
+        <div class="suggestion-item" data-index="${index}" data-name="${item.name}" data-lat="${item.lat}" data-lon="${item.lon}">
+          ${item.name}
+        </div>
+      `).join('');
+      suggestionsDropdown.classList.add('active');
+
+      // Aggiungi event listeners ai suggestion items
+      document.querySelectorAll('.suggestion-item').forEach(item => {
+        item.addEventListener('click', () => {
+          const name = item.getAttribute('data-name');
+          cityInput.value = name;
+          suggestionsDropdown.classList.remove('active');
+          suggestionsDropdown.innerHTML = '';
+        });
+      });
+    } else {
+      suggestionsDropdown.classList.remove('active');
+      suggestionsDropdown.innerHTML = '';
+    }
+  } catch (error) {
+    console.error('Errore nel recupero suggerimenti:', error);
+    suggestionsDropdown.classList.remove('active');
+  }
+}, 300);
+
+// Event listener per l'input della città
+cityInput.addEventListener('input', (e) => {
+  fetchSuggestions(e.target.value.trim());
+});
+
+// Chiudi il dropdown quando clicki fuori
+document.addEventListener('click', (e) => {
+  if (e.target !== cityInput && e.target !== suggestionsDropdown) {
+    suggestionsDropdown.classList.remove('active');
+  }
+});
+
 document.getElementById('getWeatherBtn').addEventListener('click', async () => {
-  const city = document.getElementById('cityInput').value.trim();
+  const city = cityInput.value.trim();
   if (!city) {
     alert('Inserisci una città');
     return;
